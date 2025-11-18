@@ -1,0 +1,27 @@
+"""
+Конфигурация LLM провайдеров и моделей
+
+Скопируйте этот файл в config.py и заполните реальными значениями API ключей.
+"""
+
+# Конфигурация API провайдеров
+PROVIDERS = {
+    "mws": {
+        "base_url": "https://api.gpt.mws.ru",
+        "api_key": "YOUR_MWS_API_KEY_HERE"
+    },
+    "vsellm": {
+        "base_url": "https://api.vsellm.ru",
+        "api_key": "YOUR_VSELLM_API_KEY_HERE"
+    }
+}
+
+# Модели для генерации (с указанием провайдера)
+MODELS = [
+    {"name": "cotype2-pro", "provider": "mws"},
+    {"name": "kodify-2.0", "provider": "mws"},
+    {"name": "GigaChat/GigaChat-2-Max", "provider": "vsellm"},
+    {"name": "t-tech/T-pro-it-2.0", "provider": "vsellm"},
+    {"name": "yandex/gpt5-pro", "provider": "vsellm"}
+]
+

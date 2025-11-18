@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: mws-demo
+    ports:
+      - "8555:8555"
+    volumes:
+      - ./index.html:/app/index.html
+      - ./config.py:/app/config.py
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Moscow
+

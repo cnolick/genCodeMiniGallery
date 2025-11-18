@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Генератор часов через LLM</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            margin-top: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .clocks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+            width: 100%;
+        }
+
+        @media (max-width: 1200px) {
+            .clocks-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .clocks-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .clock-container {
+                aspect-ratio: 1 / 1;
+                min-height: 250px;
+                max-height: 400px;
+            }
+        }
+
+        .clock-item {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px dashed #dee2e6;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .clock-item-title {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 1.1em;
+        }
+
+        .clock-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            min-height: 300px;
+            max-height: 500px;
+            overflow: hidden;
+            background: white;
+            border-radius: 10px;
+        }
+
+        .clock-container iframe {
+            border: none;
+            width: 100%;
+            height: 100%;
+            min-height: 300px;
+            display: block;
+        }
+
+        .clock-error {
+            color: #dc3545;
+            padding: 20px;
+            text-align: center;
+            background: #f8d7da;
+            border-radius: 8px;
+        }
+
+
+        .info-item {
+            margin-bottom: 20px;
+        }
+
+        .info-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .info-value {
+            color: #212529;
+            padding: 12px;
+            background: white;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+            word-break: break-word;
+        }
+
+        .model-name {
+            color: #667eea;
+            font-weight: 600;
+            font-size: 1.2em;
+        }
+
+        .loading {
+            text-align: center;
+            color: #6c757d;
+            font-size: 1.2em;
+        }
+
+        .error {
+            text-align: center;
+            color: #dc3545;
+            padding: 20px;
+            background: #f8d7da;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        .timer {
+            text-align: center;
+            margin-top: 20px;
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+
+        .prompt-text {
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: #d4edda;
+            color: #155724;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .tab-button {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-button:hover {
+            background: #f0f0ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2);
+        }
+
+        .tab-button.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .header-section {
+            margin-bottom: 30px;
+        }
+
+        .info-section {
+            margin-bottom: 30px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .why-button {
+            margin: 20px auto;
+            display: block;
+            padding: 12px 30px;
+            font-size: 1em;
+            font-weight: 600;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .why-button:hover {
+            background: #f0f0ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.2);
+        }
+
+        .why-text {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background: #e7f3ff;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            color: #212529;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+
+        .why-text.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-section">
+            <h1>GenCode Mini Gallery</h1>
+            
+            <button class="why-button" id="whyButton">А зачем это все?</button>
+            <div class="why-text" id="whyText">
+                Этот проект вдохновлён работой https://clocks.brianmoore.com/ — механикой генерации простых, но наглядных HTML/CSS-демонстраций. Раздел с часами полностью повторяет оригинальный формат, а дополнительно реализованы генераторы элементов загрузки и флага России. Проект позволяет посмотреть, насколько удачно LLM справляются даже с такими, на первый взгляд, простыми задачами вёрстки. Он не содержит выводов — только чистый эксперимент и результат работы модели.
+            </div>
+
+            <div class="info-section">
+                <div class="info-item">
+                    <div class="info-label">Промпт для генерации:</div>
+                    <div class="info-value prompt-text" id="promptText">—</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Время генерации:</div>
+                    <div class="info-value" id="timestamp">—</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="status" id="status"></div>
+        
+        <div class="tabs" id="tabs">
+            <button class="tab-button active" data-type="clocks">🕐 Часы</button>
+            <button class="tab-button" data-type="loaders">⏳ Элементы загрузки</button>
+            <button class="tab-button" data-type="flag">🇷🇺 Флаг России</button>
+        </div>
+        
+        <div class="clocks-grid" id="clocksGrid">
+            <!-- Элементы будут добавлены динамически -->
+        </div>
+
+        <div class="timer" id="timer">
+            <span id="timerText">Обновление каждую минуту (генерация в фоне)</span>
+        </div>
+    </div>
+
+    <script>
+        let refreshInterval = null;
+        let allData = null; // Храним все данные (часы, элементы загрузки и флаг)
+        let currentType = 'clocks'; // Текущий выбранный тип
+
+        function showStatus(message, isError = false) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = 'status' + (isError ? ' error' : '');
+            statusEl.style.display = 'block';
+            setTimeout(() => {
+                statusEl.style.display = 'none';
+            }, 5000);
+        }
+
+        function switchType(type) {
+            currentType = type;
+            
+            // Обновляем активную кнопку
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.type === type) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Обновляем текст таймера
+            const timerText = document.getElementById('timerText');
+            timerText.textContent = 'Обновление каждую минуту (генерация в фоне)';
+            
+            // Отображаем данные выбранного типа
+            if (allData) {
+                const dataKey = type === 'clocks' ? 'clocks' : (type === 'loaders' ? 'loaders' : 'flag');
+                displayData(allData[dataKey]);
+            }
+        }
+
+        function displayData(data) {
+            const grid = document.getElementById('clocksGrid');
+
+            // Проверяем статус генерации
+            if (data.status === 'generating') {
+                let typeText = 'Данные';
+                if (currentType === 'clocks') typeText = 'Часы';
+                else if (currentType === 'loaders') typeText = 'Элементы загрузки';
+                else if (currentType === 'flag') typeText = 'Флаг России';
+                
+                grid.innerHTML = `
+                    <div class="clock-item">
+                        <div class="clock-item-title">Генерация...</div>
+                        <div class="clock-container">
+                            <div class="loading">${typeText} генерируются в фоне...</div>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('promptText').textContent = data.message || 'Генерация...';
+                return;
+            }
+
+            // Обновляем информацию о промпте
+            document.getElementById('promptText').textContent = data.prompt || '—';
+            
+            const timestamp = new Date(data.timestamp);
+            document.getElementById('timestamp').textContent = 
+                timestamp.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' });
+
+            // Очищаем сетку и создаем элементы для каждой модели
+            grid.innerHTML = '';
+            
+            data.clocks.forEach((clockData) => {
+                const item = document.createElement('div');
+                item.className = 'clock-item';
+                
+                const title = document.createElement('div');
+                title.className = 'clock-item-title';
+                
+                const container = document.createElement('div');
+                container.className = 'clock-container';
+                
+                // Отображаем название модели и провайдера
+                const providerLabel = clockData.provider ? ` [${clockData.provider}]` : '';
+                title.textContent = clockData.model + providerLabel;
+                
+                if (clockData.error) {
+                    container.innerHTML = `
+                        <div class="clock-error">
+                            Ошибка: ${clockData.error}
+                        </div>
+                    `;
+                } else if (clockData.clock_html) {
+                    // Создаем iframe для безопасного отображения HTML
+                    const iframe = document.createElement('iframe');
+                    iframe.srcdoc = clockData.clock_html;
+                    iframe.style.width = '100%';
+                    iframe.style.height = '100%';
+                    iframe.style.border = 'none';
+                    iframe.style.display = 'block';
+                    container.appendChild(iframe);
+                } else {
+                    container.innerHTML = `
+                        <div class="clock-error">
+                            Не удалось получить данные
+                        </div>
+                    `;
+                }
+                
+                item.appendChild(title);
+                item.appendChild(container);
+                grid.appendChild(item);
+            });
+
+            const successCount = data.clocks.filter(c => c.clock_html && !c.error).length;
+            if (successCount > 0) {
+                let typeText = 'элементов';
+                if (currentType === 'clocks') typeText = 'часов';
+                else if (currentType === 'loaders') typeText = 'элементов загрузки';
+                else if (currentType === 'flag') typeText = 'флагов';
+                showStatus(`Отображено ${typeText}: ${successCount} из ${data.clocks.length} моделей`);
+            }
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch('/api/get-data');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Сохраняем все данные
+                allData = data;
+                
+                // Отображаем данные текущего типа
+                let dataKey = 'clocks';
+                if (currentType === 'loaders') dataKey = 'loaders';
+                else if (currentType === 'flag') dataKey = 'flag';
+                
+                const currentData = data[dataKey];
+                if (currentData) {
+                    displayData(currentData);
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                
+                // Если есть старые данные, продолжаем их показывать
+                if (!allData) {
+                    const grid = document.getElementById('clocksGrid');
+                    let typeText = 'данных';
+                    if (currentType === 'clocks') typeText = 'часов';
+                    else if (currentType === 'loaders') typeText = 'элементов загрузки';
+                    else if (currentType === 'flag') typeText = 'флага';
+                    grid.innerHTML = `
+                        <div class="clock-item">
+                            <div class="clock-item-title">Ошибка</div>
+                            <div class="clock-container">
+                                <div class="clock-error">
+                                    Ошибка при загрузке ${typeText}: ${error.message}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+                showStatus(`Ошибка загрузки: ${error.message}`, true);
+            }
+        }
+
+        // Загружаем данные при загрузке страницы
+        window.addEventListener('DOMContentLoaded', () => {
+            // Обработчик кнопки "А зачем это все?"
+            document.getElementById('whyButton').addEventListener('click', () => {
+                const whyText = document.getElementById('whyText');
+                whyText.classList.toggle('show');
+            });
+
+            // Первая загрузка
+            fetchData();
+            
+            // Обновляем данные каждые 5 секунд (чтобы быстро получить новые когда они будут готовы)
+            refreshInterval = setInterval(fetchData, 5000);
+            
+            // Обработчики переключения вкладок
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    switchType(btn.dataset.type);
+                });
+            });
+        });
+
+        // Очистка интервалов при выгрузке страницы
+        window.addEventListener('beforeunload', () => {
+            if (refreshInterval) clearInterval(refreshInterval);
+        });
+    </script>
+</body>
+</html>
+
