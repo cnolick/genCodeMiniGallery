@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Магические Жетоны - Статистика</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .balance-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            text-align: center;
+        }
+
+        .balance-amount {
+            font-size: 48px;
+            font-weight: bold;
+            margin: 15px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .balance-label {
+            font-size: 18px;
+            opacity: 0.9;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .transactions-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .transaction-item {
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            transition: transform 0.2s;
+        }
+
+        .transaction-item:hover {
+            transform: translateX(5px);
+        }
+
+        .transaction-info {
+            flex: 1;
+        }
+
+        .transaction-type {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .transaction-details {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .transaction-amount {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .transaction-amount.positive {
+            color: #28a745;
+        }
+
+        .transaction-amount.negative {
+            color: #dc3545;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+            font-size: 18px;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔮 Магические Жетоны</h1>
+            <p>Статистика потребления</p>
+        </div>
+
+        <div id="loading" class="loading">
+            Загрузка данных...
+        </div>
+
+        <div id="content" style="display: none;">
+            <div class="card balance-card">
+                <div class="balance-label">Твой баланс</div>
+                <div class="balance-amount" id="balance">0</div>
+                <div class="balance-label">магических жетонов</div>
+            </div>
+
+            <div class="card">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-spent">0</div>
+                        <div class="stat-label">Потрачено жетонов</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-tokens">0</div>
+                        <div class="stat-label">Магической энергии</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="total-requests">0</div>
+                        <div class="stat-label">Сеансов гадания</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="avg-tokens">0</div>
+                        <div class="stat-label">Сила обращения</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="transactions-title">📜 История транзакций</div>
+                <div id="transactions-list"></div>
+            </div>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // Получаем user_id из URL параметров или из Telegram Web App
+        const urlParams = new URLSearchParams(window.location.search);
+        let userId = urlParams.get('user_id');
+        
+        if (!userId && tg.initDataUnsafe?.user?.id) {
+            userId = tg.initDataUnsafe.user.id;
+        }
+        
+        const apiUrl = window.location.origin + '/api/stats';
+
+        async function loadStats() {
+            if (!userId) {
+                showError('Не удалось определить пользователя');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${apiUrl}?user_id=${userId}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    showError(data.error);
+                    return;
+                }
+
+                displayStats(data);
+            } catch (error) {
+                showError('Ошибка загрузки данных');
+                console.error(error);
+            }
+        }
+
+        function displayStats(data) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+
+            // Баланс (только целое число)
+            document.getElementById('balance').textContent = Math.floor(data.balance);
+
+            // Статистика
+            document.getElementById('total-spent').textContent = Math.floor(data.total_spent);
+            document.getElementById('total-tokens').textContent = Math.floor(data.total_tokens);
+            document.getElementById('total-requests').textContent = Math.floor(data.total_requests);
+            document.getElementById('avg-tokens').textContent = data.total_requests > 0 
+                ? Math.floor(data.total_tokens / data.total_requests) 
+                : 0;
+
+            // Транзакции
+            const transactionsList = document.getElementById('transactions-list');
+            if (data.transactions && data.transactions.length > 0) {
+                transactionsList.innerHTML = data.transactions.map(trans => {
+                    const isPositive = trans.jetons_spent < 0;
+                    const amount = Math.abs(Math.floor(trans.jetons_spent));
+                    const date = new Date(trans.created_at).toLocaleDateString('ru-RU', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+
+                    return `
+                        <div class="transaction-item">
+                            <div class="transaction-info">
+                                <div class="transaction-type">${getTransactionTypeName(trans.transaction_type)}</div>
+                                <div class="transaction-details">${date}</div>
+                            </div>
+                            <div class="transaction-amount ${isPositive ? 'positive' : 'negative'}">
+                                ${isPositive ? '+' : '-'}${amount}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                transactionsList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <div>Пока нет транзакций</div>
+                    </div>
+                `;
+            }
+        }
+
+        function getTransactionTypeName(type) {
+            const names = {
+                'llm_request': 'Обращение к картам',
+                'intent_check': 'Поиск истинных желаний',
+                'question_extraction': 'Поиск смысла',
+                'validation': 'Защита от темной магии',
+                'bonus': 'Дар судьбы'
+            };
+            return names[type] || type;
+        }
+
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('error').style.display = 'block';
+            document.getElementById('error').textContent = message;
+        }
+
+        // Загружаем статистику при загрузке страницы
+        loadStats();
+    </script>
+</body>
+</html>
+

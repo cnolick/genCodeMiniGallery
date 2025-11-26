@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  tarot-bot:
+    build: .
+    container_name: tarot-telegram-bot
+    restart: unless-stopped
+    environment:
+      - TELEGRAM_BOT_TOKEN=8040486084:AAFqYo8xCb4xH0hpjZY4LrUWY6s9jXbSM44
+      - LLM_API_URL=https://api.gpt.mws.ru/
+      - LLM_API_KEY=sk-n8jltVsRkrRl1_pKCfLNzA
+      - LLM_MODEL=gpt-4o-mini
+      - DB_PATH=data/tarot_bot.db
+      - MEMORY_DB_PATH=data/chat_memory.db
+      - BILLING_DB_PATH=data/billing.db
+      - WEBAPP_URL=https://lamagica.mws.infobra.ru
+    volumes:
+      - ./data:/app/data
+    networks:
+      - tarot-network
+
+  webapp:
+    build: .
+    container_name: tarot-webapp
+    restart: unless-stopped
+    command: python webapp.py
+    environment:
+      - BILLING_DB_PATH=data/billing.db
+      - WEBAPP_PORT=5005
+    volumes:
+      - ./data:/app/data
+      - ./webapp:/app/webapp
+    ports:
+      - "5005:5005"
+    networks:
+      - tarot-network
+    depends_on:
+      - tarot-bot
+
+networks:
+  tarot-network:
+    driver: bridge
